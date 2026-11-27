@@ -114,7 +114,20 @@ const FullscreenMenu = React.forwardRef(function FullscreenMenu(
               { label: "SHOWREEL", href: "/expertise" },
               { label: "CAREERS", href: "/connect#join-our-team" },
               { label: "UNIVERSE", href: "/universe" },
-            ].map((item) => (
+              { label: "INTRO", href: "https://intro.wearepointof.com/" },
+            ].map((item) =>
+              item.href.startsWith("http") ? (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMenuOpen(false)}
+                  title={item.label}
+                >
+                  <Button title={item.label} color="#000000" className="mt-0!" />
+                </a>
+              ) : (
               <Link
                 key={item.label}
                 href={item.href}
@@ -134,7 +147,8 @@ const FullscreenMenu = React.forwardRef(function FullscreenMenu(
               >
                 <Button title={item.label} color="#000000" className="mt-0!" />
               </Link>
-            ))}
+              )
+            )}
           </div>
         </div>
       </div>
