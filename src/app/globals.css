@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Tall portrait tablets (iPad Pro / Air 13"): too tall for the md/lg desktop-style
+   full-screen sections, which leave large empty gaps */
+@custom-variant tab-portrait (@media (min-width: 1024px) and (max-width: 1279.98px) and (orientation: portrait));
+
 
 /* Light */
 :root {
