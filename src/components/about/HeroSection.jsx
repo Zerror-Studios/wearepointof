@@ -104,6 +104,11 @@ const HeroSection = ({
   enableBgParallax = false,
   enableTextParallax = false,
   useGradientBlinds = false,
+  /* Portrait 13" tablets: sit the content higher so the section that follows
+     (Connect's email/contact block) fits on the same first screen, and pin the
+     hero so the next full-screen section slides over it. Pinning lasts until the
+     end of the hero's parent, so wrap the hero + that section in their own element. */
+  tabPortraitRaised = false,
   /* Pass an array of line configs to enable staggered reveal:
      lines = [
        { prefix: "Point of ", word: "origin.", italic: false },
@@ -246,7 +251,9 @@ const HeroSection = ({
   return (
     <div
       ref={rootRef}
-      className="relative h-svh w-full overflow-hidden"
+      className={`relative h-svh w-full overflow-hidden ${
+        tabPortraitRaised ? "tab-portrait:sticky tab-portrait:top-0" : ""
+      }`}
     >
       {/* Full-bleed hero background */}
       {useGradientBlinds ? (
@@ -290,10 +297,16 @@ const HeroSection = ({
       ) : null}
 
       {/* Content — pass mouse through so GradientBlinds stays interactive */}
-      <div className="pointer-events-none relative z-10 h-full flex items-center xl:items-end">
+      <div
+        className={`pointer-events-none relative z-10 h-full flex items-center xl:items-end ${
+          tabPortraitRaised ? "tab-portrait:items-start" : ""
+        }`}
+      >
         <div
           ref={contentRef}
-          className="w-full relative px-6 sm:px-10 md:px-12 xl:pl-80 2xl:pl-120 xl:pr-6 pt-36 sm:pt-40 md:pt-0 md:pb-0 xl:pb-28 2xl:pb-40"
+          className={`w-full relative px-6 sm:px-10 md:px-12 xl:pl-80 2xl:pl-120 xl:pr-6 pt-36 sm:pt-40 md:pt-0 md:pb-0 xl:pb-28 2xl:pb-40 ${
+            tabPortraitRaised ? "tab-portrait:mt-[38svh]" : ""
+          }`}
         >
           {showClock && (
             <div className="pointer-events-auto">

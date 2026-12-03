@@ -23,8 +23,11 @@ const Connect = async () => {
   return (
     <>
       <HashScrollToId />
+      {/* Own wrapper: on portrait 13" tablets the hero is sticky, and must stop at the form */}
+      <div>
       <HeroSection
         showClock={true}
+        tabPortraitRaised
         title={
           <>
             We believe in the power of <br />
@@ -36,6 +39,7 @@ const Connect = async () => {
         href="/connect#get-in-touch"
       />
       <ContactSection />
+      </div>
       <JoinTeam />
       <AccordionSection data={vacancies} title="Current Vacancies" />
       <InstagramSection caseStudies={caseStudies} />

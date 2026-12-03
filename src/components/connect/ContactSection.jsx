@@ -7,6 +7,9 @@ import GetInTouch from "./GetInTouch";
 
 gsap.registerPlugin(ScrollTrigger);
 
+// Matches the `tab-portrait` Tailwind variant in globals.css
+const TAB_PORTRAIT = "(min-width: 1024px) and (max-width: 1279.98px) and (orientation: portrait)";
+
 const ContactSection = () => {
   const rootRef = useRef(null);
   const lineRef = useRef(null);
@@ -44,12 +47,20 @@ const ContactSection = () => {
     ScrollTrigger.addEventListener("refreshInit", layoutLine);
     document.fonts?.ready.then(() => ScrollTrigger.refresh());
 
-    const ctx = gsap.context(() => {
+    const hidden = "polygon(0 0, 100% 0, 100% 0, 0 0)";
+    const shown = "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
+    const mm = gsap.matchMedia();
+    mm.add({ tab: TAB_PORTRAIT, rest: `not all and ${TAB_PORTRAIT}` }, ({ conditions }) => {
+      if (conditions.tab) {
+        // Contact is already on the first screen here: draw the line once the hero has come in
+        gsap.fromTo(line, { clipPath: hidden }, { clipPath: shown, duration: 1.2, ease: "power2.inOut", delay: 1.4 });
+        return;
+      }
       gsap.fromTo(
         line,
-        { clipPath: "polygon(0 0, 100% 0, 100% 0, 0 0)" },
+        { clipPath: hidden },
         {
-          clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)",
+          clipPath: shown,
           duration: 1.5,
           ease: "power2.inOut",
           scrollTrigger: {
@@ -64,20 +75,22 @@ const ContactSection = () => {
 
     return () => {
       ScrollTrigger.removeEventListener("refreshInit", layoutLine);
-      ctx.revert();
+      mm.revert();
     };
   }, []);
 
   return (
-    <div ref={rootRef} className="relative z-[6] md:h-[200vh] -mt-[14svh] md:-mt-[22svh] xl:mt-0">
+    <div ref={rootRef} className="relative z-[6] md:h-[200vh] -mt-[14svh] md:-mt-[22svh] xl:mt-0 tab-portrait:h-auto tab-portrait:-mt-[30svh]">
       {/* Below xl the hero CTA sits mid-screen, so this block is pulled up over the hero's empty
-          lower part. z-[6] keeps it above the hero's bottom fade (z-5). */}
+          lower part. z-[6] keeps it above the hero's bottom fade (z-5).
+          Portrait 13" tablets: contact fills the bottom 30svh of the first screen and, with the
+          pinned hero, stays put while the full-height form slides up over both. */}
 
       {/* Sticky—Contact */}
-      <div className="h-auto md:sticky md:top-0 md:h-screen z-10">
-        <section id="contact-section" className="md:h-screen w-full relative">
+      <div className="h-auto md:sticky md:top-0 md:h-screen z-10 tab-portrait:top-[70svh] tab-portrait:h-[30svh]">
+        <section id="contact-section" className="md:h-screen w-full relative tab-portrait:h-full">
           <div className="h-full flex items-start xl:items-center">
-            <div className="w-full px-6 sm:px-10 md:pl-12 xl:pl-80 2xl:pl-120 md:pr-6 md:pt-[14vh] xl:pt-0 pb-16 sm:pb-20">
+            <div className="w-full px-6 sm:px-10 md:pl-12 xl:pl-80 2xl:pl-120 md:pr-6 md:pt-[14vh] xl:pt-0 pb-16 sm:pb-20 tab-portrait:pt-0">
 
               {/* Scroll-animated vertical line */}
               <div
@@ -173,7 +186,7 @@ const ContactSection = () => {
       </div>
 
       {/* Absolute—GetInTouch slides up over Contact */}
-      <div className="w-full h-auto md:absolute md:bottom-0 md:left-0 md:h-screen z-20">
+      <div className="w-full h-auto md:absolute md:bottom-0 md:left-0 md:h-screen z-20 tab-portrait:relative tab-portrait:h-auto">
         <GetInTouch />
       </div>
 
