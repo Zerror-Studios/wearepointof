@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 
 // Angle between neighbouring values on the arc
@@ -24,14 +24,68 @@ const OrbitIcon = () => (
 );
 
 const CultureCarousel = ({ title, data = [] }) => {
-  const [active, setActive] = useState(0);
+  const n = data.length;
+  // Unbounded position so the arc keeps turning the same way past the last value
+  const [pos, setPos] = useState(0);
+  const active = n ? ((pos % n) + n) % n : 0;
   const [paused, setPaused] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef(null);
+  const suppressClick = useRef(false);
+
+  // Shortest signed distance (in steps) from the active value to value i
+  const rel = (i) => {
+    let d = (((i - active) % n) + n) % n;
+    if (d > n / 2) d -= n;
+    return d;
+  };
 
   useEffect(() => {
-    if (paused || data.length < 2) return;
-    const id = setInterval(() => setActive((i) => (i + 1) % data.length), AUTOPLAY_MS);
+    if (paused || dragging || n < 2) return;
+    const id = setInterval(() => setPos((p) => p + 1), AUTOPLAY_MS);
     return () => clearInterval(id);
-  }, [paused, data.length]);
+  }, [paused, dragging, n, pos]);
+
+  const go = (dir) => setPos((p) => p + dir);
+  const goTo = (i) => setPos((p) => p + rel(i));
+
+  const onPointerDown = (e) => {
+    if (data.length < 2 || (e.pointerType === "mouse" && e.button !== 0)) return;
+    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, axis: null };
+    suppressClick.current = false;
+  };
+
+  const onPointerMove = (e) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.axis) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      d.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (d.axis === "y") {
+        // Vertical gesture: let the page scroll
+        drag.current = null;
+        return;
+      }
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      setDragging(true);
+    }
+    suppressClick.current = true;
+  };
+
+  const endDrag = (e) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    if (d.axis === "x") {
+      const dx = e.clientX - d.x;
+      // Behaves exactly like a dot click: one step, same animation
+      if (dx <= -40) go(1);
+      else if (dx >= 40) go(-1);
+    }
+    setDragging(false);
+  };
 
   const current = data[active];
 
@@ -44,10 +98,24 @@ const CultureCarousel = ({ title, data = [] }) => {
       )}
 
       <div
-        className="relative w-full overflow-hidden h-[460px] sm:h-[500px] md:h-[540px]"
+        className={`relative w-full overflow-hidden h-[460px] sm:h-[500px] md:h-[540px] select-none touch-pan-y ${
+          dragging ? "cursor-grabbing" : "cursor-grab"
+        }`}
         style={{ "--r": "clamp(520px, 66vw, 1400px)" }}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClickCapture={(e) => {
+          if (suppressClick.current) {
+            e.preventDefault();
+            e.stopPropagation();
+            suppressClick.current = false;
+          }
+        }}
+        onDragStart={(e) => e.preventDefault()}
       >
         {/* Warm glow rising from the bottom edge */}
         <div
@@ -62,7 +130,7 @@ const CultureCarousel = ({ title, data = [] }) => {
         {/* Rotating dotted arc; the active value sits at its top */}
         <div
           className="absolute left-1/2 top-[90px] md:top-[100px] w-[calc(var(--r)*2)] h-[calc(var(--r)*2)] transition-transform duration-[1100ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
-          style={{ transform: `translateX(-50%) rotate(${-active * STEP}deg)` }}
+          style={{ transform: `translateX(-50%) rotate(${-pos * STEP}deg)` }}
         >
           <svg viewBox="0 0 200 200" className="absolute inset-0 w-full h-full overflow-visible" aria-hidden="true">
             <circle
@@ -80,17 +148,18 @@ const CultureCarousel = ({ title, data = [] }) => {
           </svg>
 
           {data.map((item, i) => {
-            const offset = i - active;
+            // Place each value on the slot nearest the current position so the loop is seamless
+            const offset = rel(i);
             return (
               <div
                 key={item.title}
                 className="absolute left-1/2 top-1/2 w-0 h-0"
-                style={{ transform: `rotate(${i * STEP}deg) translateY(calc(var(--r) * -1))` }}
+                style={{ transform: `rotate(${(pos + offset) * STEP}deg) translateY(calc(var(--r) * -1))` }}
               >
                 {/* Counter-rotate so the chip always reads upright */}
                 <button
                   type="button"
-                  onClick={() => setActive(i)}
+                  onClick={() => goTo(i)}
                   aria-label={`Show value: ${item.title}`}
                   aria-current={offset === 0}
                   tabIndex={-1}
@@ -134,7 +203,7 @@ const CultureCarousel = ({ title, data = [] }) => {
             <button
               key={item.title}
               type="button"
-              onClick={() => setActive(i)}
+              onClick={() => goTo(i)}
               aria-label={`Show value ${i + 1}: ${item.title}`}
               aria-current={i === active}
               className="p-1 -m-1 cursor-pointer"
