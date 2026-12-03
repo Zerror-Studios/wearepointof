@@ -21,6 +21,8 @@ const downloadBrandDeck = () => {
   document.body.appendChild(a);
   a.click();
   a.remove();
+  // Same id so repeated clicks refresh one toast instead of stacking
+  toast.success("Your download has started. Check your downloads folder.", { id: "brand-deck-download" });
 };
 
 const isValidWebsite = (value) => {

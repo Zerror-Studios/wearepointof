@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 
 const cities = [
@@ -35,8 +35,10 @@ const LON0 = (7 * Math.PI) / 180;
 const deg = Math.PI / 180;
 const round = (n) => Math.round(n * 10) / 10;
 
-const project = (lat, lon) => {
-  const l = lon - LON0;
+const SPIN_DEG_PER_SEC = 6; // one full turn per minute
+
+const project = (lat, lon, lon0 = LON0) => {
+  const l = lon - lon0;
   const x = Math.cos(lat) * Math.sin(l);
   const y = Math.cos(TILT) * Math.sin(lat) - Math.sin(TILT) * Math.cos(lat) * Math.cos(l);
   const z = Math.sin(TILT) * Math.sin(lat) + Math.cos(TILT) * Math.cos(lat) * Math.cos(l);
@@ -49,12 +51,12 @@ const project = (lat, lon) => {
   };
 };
 
-// Turn a sampled line into path segments, keeping only the front hemisphere
-const toPath = (points) => {
+// Turn a sampled line into path segments, keeping only one hemisphere
+const toPath = (points, front) => {
   let d = "";
   let drawing = false;
   for (const p of points) {
-    if (!p.visible) {
+    if (p.visible !== front) {
       drawing = false;
       continue;
     }
@@ -70,16 +72,97 @@ const range = (from, to, step) => {
   return out;
 };
 
-const globeLines = [
+// Lat/lon samples for every grid line (radians), built once
+const gridLines = [
   // Meridians every 15°
-  ...range(0, 345, 15).map((lon) =>
-    toPath(range(-90, 90, 3).map((lat) => project(lat * deg, lon * deg)))
-  ),
+  ...range(0, 345, 15).map((lon) => range(-90, 90, 3).map((lat) => [lat * deg, lon * deg])),
   // Parallels every 15°
-  ...range(-75, 75, 15).map((lat) =>
-    toPath(range(0, 360, 3).map((lon) => project(lat * deg, lon * deg)))
-  ),
-].filter(Boolean);
+  ...range(-75, 75, 15).map((lat) => range(0, 360, 3).map((lon) => [lat * deg, lon * deg])),
+];
+
+const buildGrid = (lon0) => {
+  const front = [];
+  const back = [];
+  for (const line of gridLines) {
+    const pts = line.map(([lat, lon]) => project(lat, lon, lon0));
+    front.push(toPath(pts, true));
+    back.push(toPath(pts, false));
+  }
+  return { front, back };
+};
+
+// Server render / first paint / reduced motion
+const initialGrid = buildGrid(LON0);
+
+/* Spinning wireframe: paths are updated straight on the DOM each frame,
+   so the rest of the globe (cities, labels) doesn't re-render. */
+const GlobeGrid = () => {
+  const groupRef = useRef(null);
+  const frontRefs = useRef([]);
+  const backRefs = useRef([]);
+
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const svg = groupRef.current?.ownerSVGElement;
+    if (!svg) return;
+
+    let raf = 0;
+    let last = 0;
+    let lon0 = LON0;
+    let visible = false;
+
+    const tick = (now) => {
+      if (last) lon0 -= ((now - last) / 1000) * SPIN_DEG_PER_SEC * deg;
+      last = now;
+      const { front, back } = buildGrid(lon0);
+      for (let i = 0; i < front.length; i++) {
+        frontRefs.current[i]?.setAttribute("d", front[i]);
+        backRefs.current[i]?.setAttribute("d", back[i]);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+
+    // Only spin while the globe is on screen
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !visible) {
+        visible = true;
+        last = 0;
+        raf = requestAnimationFrame(tick);
+      } else if (!entry.isIntersecting && visible) {
+        visible = false;
+        cancelAnimationFrame(raf);
+      }
+    });
+    io.observe(svg);
+
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  return (
+    <g ref={groupRef}>
+      {/* Far side, seen faintly through the sphere */}
+      <g stroke="#E8E8E1" strokeWidth="0.8" strokeOpacity="0.12" strokeLinejoin="round">
+        {initialGrid.back.map((d, i) => (
+          <path key={i} ref={(el) => { backRefs.current[i] = el; }} d={d} />
+        ))}
+      </g>
+
+      {/* Soft lighting so the sphere reads as a volume */}
+      <circle cx={G.cx} cy={G.cy} r={G.r} fill="url(#globe-light)" />
+      <circle cx={G.cx} cy={G.cy} r={G.r} fill="url(#globe-rim)" />
+
+      {/* Near side */}
+      <g stroke="#E8E8E1" strokeWidth="1" strokeOpacity="0.85" strokeLinejoin="round">
+        {initialGrid.front.map((d, i) => (
+          <path key={i} ref={(el) => { frontRefs.current[i] = el; }} d={d} />
+        ))}
+      </g>
+    </g>
+  );
+};
 
 const ORBIT = { cx: 1039, cy: 360, rx: 379, ry: 113, angle: -15 };
 // Lower (front) half of the orbit, drawn over the globe
@@ -114,13 +197,21 @@ const Globe = ({ active, onSelect }) => (
       strokeWidth="1.2"
     />
 
+    <defs>
+      <radialGradient id="globe-light" cx="0.36" cy="0.3" r="0.75">
+        <stop offset="0" stopColor="#E8E8E1" stopOpacity="0.13" />
+        <stop offset="0.45" stopColor="#E8E8E1" stopOpacity="0.04" />
+        <stop offset="1" stopColor="#E8E8E1" stopOpacity="0" />
+      </radialGradient>
+      <radialGradient id="globe-rim" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0.7" stopColor="#000" stopOpacity="0" />
+        <stop offset="1" stopColor="#000" stopOpacity="0.55" />
+      </radialGradient>
+    </defs>
+
     <circle cx={G.cx} cy={G.cy} r={G.r} fill="#000" />
-    <g stroke="#E8E8E1" strokeWidth="1" strokeOpacity="0.85" strokeLinejoin="round">
-      {globeLines.map((d, i) => (
-        <path key={i} d={d} />
-      ))}
-      <circle cx={G.cx} cy={G.cy} r={G.r} strokeWidth="1.4" />
-    </g>
+    <GlobeGrid />
+    <circle cx={G.cx} cy={G.cy} r={G.r} stroke="#E8E8E1" strokeWidth="1.4" strokeOpacity="0.85" />
 
     <path d={orbitFront} stroke="#E8E8E1" strokeOpacity="0.55" strokeWidth="1.2" />
     <circle cx="930" cy="497" r="3.5" fill="#E8E8E1" />
