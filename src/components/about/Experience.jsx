@@ -56,7 +56,7 @@ const Experience = () => {
   return (
     <section ref={sectionRef} className="w-full px-6 sm:px-10 md:px-12 lg:px-14 xl:px-20 py-16 sm:py-20 md:py-28 lg:py-36">
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-x-6">
-        <div className="md:col-span-5 flex items-center gap-3 md:items-start md:pt-1.5">
+        <div className="md:col-span-5 flex items-center gap-3 md:self-start md:pt-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-heading shrink-0" />
           <span ref={yearRef} className="para-acc text-heading tabular-nums leading-none">
             {START_YEAR}
