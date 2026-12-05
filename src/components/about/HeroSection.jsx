@@ -68,7 +68,7 @@ const Clock = ({ clockCountry, clockTimeZone }) => {
   return (
     <div
       id="clock-container"
-      className="absolute -top-16 md:-top-80 xl:-top-60 left-6 md:left-12 xl:left-98 h-32 w-32 sm:h-48 sm:w-48 rounded-full"
+      className="absolute -top-16 md:-top-80 xl:-top-60 left-6 sm:left-10 md:left-12 xl:left-80 2xl:left-120 xl:-translate-x-1/2 h-32 w-32 sm:h-48 sm:w-48 rounded-full"
     >
       <Image
         src="/contact/clock.png"
